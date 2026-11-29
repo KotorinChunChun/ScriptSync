@@ -2,3 +2,4 @@
 /licenses/** -text -whitespace
 /src-tauri/Cargo.toml text eol=lf
 /public/sounds/Kenney-LICENSE.txt text eol=lf
+/vendor/flacenc/LICENSE text eol=lf
