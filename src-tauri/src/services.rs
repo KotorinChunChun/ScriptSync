@@ -1,4 +1,7 @@
 //! 接続ゲートウェイ経由のAI/音声合成。秘密は環境変数またはユーザー専用設定から読み、プロジェクトに含めない。
+#[cfg(test)]
+#[path = "url_compatibility_tests.rs"]
+mod url_compatibility_tests;
 use crate::{domain::Result,machine_settings::Settings};
 use serde_json::{json,Value};
 use std::time::Duration;
