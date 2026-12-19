@@ -187,7 +187,7 @@ function bind(){if(browserMode){document.title='ScriptSync ブラウザー版 0.
  case"purge_current_segment":showPurgeCurrentSegmentModal(s?.id??selected);break;
  case"latest_play":{const take=current()?.takes.filter(t=>t.status==='ready').at(-1);if(take)await playSavedTake(take);break;}
  case"latest_adopt":{const take=current()?.takes.filter(t=>t.status==='ready').at(-1);if(take)await adoptTake(take.id);break;}
- case"play":if(b.dataset.take&&stopTakePlayback(b.dataset.take))break;if(b.dataset.take)focusTake=b.dataset.take;await play(b.dataset.file!,b.dataset.hash!,b.dataset.take);break;
+ case"play":if(b.dataset.take&&stopTakePlayback(b.dataset.take))break;if(b.dataset.take){focusTake=b.dataset.take;syncAdoptionTargets();}await play(b.dataset.file!,b.dataset.hash!,b.dataset.take);break;
  case"selected_audio":{const t=s?.takes.find(t=>t.id===s.selected);if(t)await playSavedTake(t);break;}
  case"edit":await act(action,{...sid,text:value("text"),skip:(document.getElementById("skip")as HTMLInputElement).checked,trim_start:s?.trim_start,trim_end:s?.trim_end,gap:s?.gap});break;
  case"trim":await act("edit",{...sid,text:s?.text,skip:s?.skip,trim_start:num("trim_start"),trim_end:num("trim_end"),gap:num("gap")});break;
@@ -285,9 +285,49 @@ async function startRecording(){
   busy=false;await act('record',{segment:sid,endpoint});
  }finally{startingRecording=false;busy=false;render();}
 }
-async function cycleTake(delta:number){if(state.busy)return;const s=current();const ts=s?.takes.filter(t=>t.status==="ready")??[];if(!ts.length)return;let index=ts.findIndex(t=>t.id===(focusTake||s?.selected));if(index<0)index=ts.length-1;const t=ts[(index+delta+ts.length)%ts.length];focusTake=t.id;await playSavedTake(t);notice(`Take ${s!.takes.indexOf(t)+1} を試聴中`);}
+async function cycleTake(delta:number){if(state.busy)return;const s=current();const ts=s?.takes.filter(t=>t.status==="ready")??[];if(!ts.length)return;let index=ts.findIndex(t=>t.id===(focusTake||s?.selected));if(index<0)index=ts.length-1;const t=ts[(index+delta+ts.length)%ts.length];focusTake=t.id;syncAdoptionTargets();await playSavedTake(t);notice(`Take ${s!.takes.indexOf(t)+1} を試聴中`);}
 async function adoptTake(take:string,qualityConfirmed=false){try{await saveScriptDraft();}catch(e){notice(String(e),true);return;}if(isTakeTrimDirty(take)){void playCue("invalid");notice("トリミングを保存してから採用してください",true);return;}if(state.busy||busy)return;const s=current();if(!s)return;const warning=s.takes.find(t=>t.id===take)?.warning;if(!qualityConfirmed&&warning?.startsWith("要確認：")){showQualityConfirmation(take,warning);return;}if(await act("select",{segment:s.id,take})){await playCue("next");const list=activeSegments(),index=list.findIndex(x=>x.id===s.id);if(index===list.length-1){await endContinuous();tab="reading";render();}else{selected=list[index+1].id;focusTake="";render();if(continuousRecording)await startRecording();}}}
-async function adoptNext(){const s=current();const t=s?.takes.find(t=>t.id===focusTake&&t.status==="ready")??s?.takes.filter(t=>t.status==="ready").at(-1);if(t)await adoptTake(t.id);}
+function adoptionTarget(segment: Segment | undefined) {
+ const ready = segment?.takes.filter(t => t.status === "ready") ?? [];
+ return ready.find(t => t.id === focusTake) ?? ready.at(-1);
+}
+
+function syncAdoptionTargets() {
+ if (browserMode || tab !== "recording") return;
+ const segment = current();
+ if (!segment) return;
+ const target = adoptionTarget(segment);
+ const indexes = new Map(segment.takes.map((take, i) => [take.id, i + 1]));
+ const latestButton = root.querySelector<HTMLButtonElement>('[data-action="latest_adopt"]');
+ root.querySelectorAll<HTMLButtonElement>('.take-actions [data-action="select"]').forEach(button => {
+  const id = button.dataset.id!;
+  const number = indexes.get(id);
+  const focused = id === target?.id;
+  const latest = button.dataset.shortcutActive === "true";
+  const keys = [focused && "Ctrl+Enter", latest && "F4"].filter(Boolean).join(" / ");
+  const label = "Take " + number + " を採用";
+  button.textContent = segment.takes.length > 1 ? label : "採用";
+  button.title = keys ? label + " (" + keys + ")" : label;
+  button.setAttribute("aria-label", button.title);
+  if (keys) button.setAttribute("aria-keyshortcuts", keys.replace("Ctrl", "Control").replace(" / ", " "));
+  else button.removeAttribute("aria-keyshortcuts");
+  const card = button.closest(".take");
+  card?.classList.toggle("adoption-target", focused);
+  const heading = card?.querySelector("strong");
+  if (heading) {
+   heading.querySelector(".adoption-keys")?.remove();
+   if (keys) {
+    const badge = document.createElement("span");
+    badge.className = "adoption-keys";
+    badge.textContent = keys;
+    heading.append(badge);
+   }
+  }
+  if (latest && latestButton) latestButton.textContent = label + "して次へ(F4)";
+ });
+}
+
+async function adoptNext(){const t=adoptionTarget(current());if(t)await adoptTake(t.id);}
 function ruleView(s:Segment){if(tab!=="evaluation")return;
 for(const r of s.comparisons){for(const v of r.variants.filter(v=>v.status==="succeeded")){document.querySelector(`[data-action="rate"][data-id="${v.id}"]`)?.insertAdjacentHTML("afterend",button("talk_export","Talk編集ファイルを出力（試験対応）",`data-run="${r.id}" data-id="${v.id}"`));}}
 document.querySelector("main")?.insertAdjacentHTML("beforeend",`<details><summary>Talk保存ファイルを再読込して確認</summary><p>田中さん・ハスキー0の生成音声に対応。Talk 1.3.8.2・田中さん2.0.1の既定条件で編集・保存・再起動・再合成を確認済みです。他の版・非既定パラメーターは未検証です。</p>${button("talk_inspect","tstprjを選んで内容を確認")}<pre id="talk-inspection"></pre></details>`);
@@ -406,7 +446,7 @@ function render(){
  if(s&&(tab==="reading"||tab==="evaluation")){enhance(s);comparisonTools(s);ruleView(s);}
 
  if(tab==="reading"||tab==="evaluation")batchView(tab);
- if(tab==="recording"){testGuide();renderRecordingAsrCards(s);bindContinuousControls();bindRecordingResize();}
+ if(tab==="recording"){testGuide();renderRecordingAsrCards(s);bindContinuousControls();syncAdoptionTargets();bindRecordingResize();}
  fitWorkspace();bind();bindProjectName();bindSourceScriptTab();bindBatch();updateMeter();void loadTakeWaves();
  if(tab==="recording"&&s)bindTakeTrim({segment:s,rpc:async<T>(action:string,payload?:unknown)=>{const result=await rpc<T>(action,payload);if(action!=="trim_take")return result;const latest=await rpc<Snapshot>("state");return latest.project?.segments.find(x=>x.id===s.id)?.takes.find(x=>x.id===(payload as {take:string}).take) as T;},play,isPlaying:take=>playingTake===take&&!player()?.paused,isCurrent:take=>playingTake===take,playbackPosition:()=>player()?.currentTime??0,pause:()=>{player()?.pause();syncTakePlayback();},resume:async()=>{await player()?.play();syncTakePlayback();},seek:(seconds:number)=>{const audio=player();if(audio)audio.currentTime=Math.max(0,seconds);},stop:async()=>{const audio=player();if(audio)await stopNativeAudio(audio);syncTakePlayback();},notice,onSaved:async()=>{const audio=player();if(audio){audio.pause();audio.currentTime=0;}await refresh(true);}});
  if(player()){player().onplay=syncTakePlayback;player().onpause=syncTakePlayback;player().onended=()=>{updateTakeProgress();syncTakePlayback();};}syncTakePlayback();

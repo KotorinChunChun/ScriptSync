@@ -102,3 +102,12 @@
 #app .script-info>button{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:20px!important;height:20px!important;min-width:20px!important;min-height:20px!important;flex:0 0 20px;padding:0!important;border:1px solid currentColor;border-radius:50%;line-height:1;font-size:13px}
 .action-confirm .toolbar{justify-content:flex-end}
 .cloud-upload-dialog button{min-height:48px;padding:12px 20px}
+
+#app .take-column .take.adoption-target { outline: 2px solid #245da0; outline-offset: -2px; }
+#app .take-column .take-summary .adoption-keys {
+  display: inline-block;
+  margin: 0 0 0 6px;
+  color: #174e8e;
+  font-size: 12px;
+  white-space: nowrap;
+}
