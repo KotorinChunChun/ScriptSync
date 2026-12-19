@@ -11,6 +11,7 @@ UIは `src/` にあります。
 | パス | 役割 |
 |---|---|
 | [main.ts](../src/main.ts) | 画面構築、RPC、工程状態、録音操作、台本・テイクの統合 |
+| [segmentView.ts](../src/segmentView.ts) | 録音、テイク、認識結果、読み確認・比較の表示 |
 | [models.ts](../src/models.ts) | UIが参照するプロジェクト、原稿、発話、テイク、設定の型 |
 | [html.ts](../src/html.ts) | HTML生成時の共通エスケープ |
 | [navigation.ts](../src/navigation.ts)、[navigation.css](../src/navigation.css) | 5工程、台本フィルタ、部・章・節ツリー |
@@ -23,9 +24,11 @@ UIは `src/` にあります。
 | [pointerReorder.ts](../src/pointerReorder.ts) | ポインター操作による原稿・行の並べ替え |
 | [aiReview.ts](../src/aiReview.ts)、[aiReview.css](../src/aiReview.css) | AI文章改善の前後比較、承認、辞書候補 |
 | [takeTrim.ts](../src/takeTrim.ts)、[takeTrim.css](../src/takeTrim.css) | テイク波形、開始・終了位置の編集と保存 |
+| [takeRange.ts](../src/takeRange.ts) | 編集範囲の検証と元音声の再生位置への変換 |
 | [waveScale.ts](../src/waveScale.ts) | 波形表示の時間・振幅スケール |
 | [nativeAudio.ts](../src/nativeAudio.ts) | Rustのネイティブ再生とUIの時計・操作を同期 |
 | [exportView.ts](../src/exportView.ts)、[exportView.css](../src/exportView.css) | 出力ブロック、境界、命名、間隔、試聴、結合出力 |
+| [exportPlan.ts](../src/exportPlan.ts) | 設定の補完、区切り位置、ファイル名、見積もりの再計算条件 |
 | [exchangeView.ts](../src/exchangeView.ts) | ScriptSyncWeb用ZIPの出力・取込 |
 | [cloudUploadView.ts](../src/cloudUploadView.ts) | 確定台本の専用Web送信画面 |
 | [settingsView.ts](../src/settingsView.ts)、[settingsView.css](../src/settingsView.css) | 録音・再生、Whisper、Codex、静的変換辞書の端末設定 |
