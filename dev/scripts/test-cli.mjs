@@ -117,6 +117,19 @@ try{
   const destination=path.join(run,'download.wav');await rpc('download_take',{segment,take:take.id,path:destination});
   assert.ok(fs.statSync(destination).size>44);assert.equal((await response('download_take',{segment,take:take.id,path:destination})).ok,false);
  });
+ await check('旧トリムと新編集の互換性・不完全な途中削除の拒否',async()=>{
+  const range={segment,take:originalTakes[0].id,start:.05,end:.4};
+  const legacy=await rpc('preview_take_trim',range);
+  const simple=await rpc('preview_take_edit',range);
+  assert.equal(legacy.hash,simple.hash);
+  const partial={...range,cut_start:.15};
+  assert.equal((await response('preview_take_edit',partial)).ok,false);
+  assert.equal((await rpc('preview_take_trim',partial)).hash,legacy.hash);
+  const cut=await rpc('preview_take_edit',{...partial,cut_end:.25});
+  assert.notEqual(cut.hash,simple.hash);
+  const state=await rpc('state');
+  assert.deepEqual(state.project.segments[0].takes.slice(0,2),originalTakes);
+ });
  await check('採用とWAV・FLAC出力を通常の処理で実行',async()=>{
   await rpc('select',{segment,take:originalTakes[0].id});
   const second=confirmed.segments[1].id;await rpc('import_audio',{segment:second,path:input});

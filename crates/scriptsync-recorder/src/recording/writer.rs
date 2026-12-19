@@ -1,6 +1,6 @@
 use std::{
     fs::File,
-    io::{BufWriter, Write},
+    io::BufWriter,
     path::{Path, PathBuf},
     sync::{
         atomic::{AtomicBool, Ordering},
@@ -10,6 +10,8 @@ use std::{
     time::Duration,
 };
 
+#[cfg(feature = "mp3-encode")]
+use std::io::Write;
 #[cfg(feature = "mp3-encode")]
 use mp3lame_encoder::{Bitrate, Builder, FlushNoGap, InterleavedPcm, Quality};
 use oxiaudio_core::{AudioBuffer as OxiAudioBuffer, ChannelLayout, SampleFormat};

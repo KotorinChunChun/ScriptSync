@@ -49,6 +49,8 @@ UIは `src/` にあります。
 |---|---|
 | [lib.rs](../src-tauri/src/lib.rs)、[main.rs](../src-tauri/src/main.rs) | アプリ起動、ウィンドウ、Tauriコマンド登録 |
 | [app.rs](../src-tauri/src/app.rs) | UI操作、保存、録音、再生、外部処理を統合する入口 |
+| [変更と保存](../src-tauri/src/app/mutation.rs)、[交換](../src-tauri/src/app/exchange.rs) | 変更と比較履歴の更新、失敗時の復元、保存後の処理予約、交換ZIPの検査と適用 |
+| [録音](../src-tauri/src/app/recording.rs)、[再生・出力](../src-tauri/src/app/media.rs) | 収録中の状態と失敗時の後始末、再生、試聴元の検証と出力 |
 | [domain.rs](../src-tauri/src/domain.rs) | 保存形式5のデータモデルと互換フィールド |
 | [storage.rs](../src-tauri/src/storage.rs) | 保存世代、索引、ロック、旧形式移行、整合性検査 |
 | [markdown.rs](../src-tauri/src/markdown.rs) | Markdownを部・章・節・発話へ解析 |
@@ -66,7 +68,7 @@ UIは `src/` にあります。
 | [machine_settings.rs](../src-tauri/src/machine_settings.rs) | プロジェクト外の端末設定、辞書、原子的保存 |
 | [asr_runtime.rs](../src-tauri/src/asr_runtime.rs)、[asr_authenticode.rs](../src-tauri/src/asr_authenticode.rs) | Whisper専用環境の導入・確認・削除と署名検証 |
 | [asr.rs](../src-tauri/src/asr.rs)、[automatic_asr.rs](../src-tauri/src/automatic_asr.rs) | テイクの文字起こしと整合性を固定した認識キュー |
-| [text_improvement.rs](../src-tauri/src/text_improvement.rs) | 静的辞書前処理、Codex CLI呼出し、古い結果の拒否 |
+| [text_improvement.rs](../src-tauri/src/text_improvement.rs) | 静的辞書前処理、サービス経由の文章改善、古い結果の拒否。[旧CLI互換試験の補助](../src-tauri/src/text_improvement/cli_test_support.rs)はテスト専用 |
 | [alignment.rs](../src-tauri/src/alignment.rs)、[rules.rs](../src-tauri/src/rules.rs)、[queue.rs](../src-tauri/src/queue.rs) | 読み対応、補正ルール、比較処理キュー |
 | [speech.rs](../src-tauri/src/speech.rs)、[talk_project.rs](../src-tauri/src/talk_project.rs) | TextToSpeech CLI呼出しと編集形式の生成・検証 |
 | [export_blocks.rs](../src-tauri/src/export_blocks.rs)、[export_settings.rs](../src-tauri/src/export_settings.rs) | 分割、命名、間隔、結合、字幕、ブロックマップ、出力設定 |

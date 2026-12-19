@@ -95,7 +95,8 @@ pub fn validate_edit(
     Ok(())
 }
 
-pub fn save(
+#[cfg(test)]
+fn save(
     root: &Path,
     project: &mut Project,
     segment_id: &str,
