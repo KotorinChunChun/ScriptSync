@@ -30,3 +30,35 @@ it('採用候補と最新の番号を分け、Ctrl+Enterは切替試聴したテ
  document.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",ctrlKey:true}));await settle();
  expect(api.invoke).toHaveBeenCalledWith("command",{action:"select",payload:{segment:"s1",take:"t1"}});
 });
+
+it.each([0,3,60])("延長%d秒の表示は録音状態で切り替わり、二度停止を送らない",async delay=>{
+ const original=api.invoke.getMockImplementation()!;
+ api.invoke.mockImplementation(async(c:string,args:any)=>{
+  if(args.action==='record'){snapshot.busy=true;snapshot.job='recording';return null;}
+  if(args.action==='stop'){snapshot.stop_scheduled=delay>0;if(!delay)snapshot.job='saving';return null;}
+  return original(c,args);
+ });
+ const clock=vi.spyOn(performance,'now').mockReturnValue(1000);
+ await import('../../src/main');await settle();await tab('録音');
+ const extension=document.querySelector<HTMLInputElement>('#stop-extension')!;
+ extension.value=String(delay);extension.dispatchEvent(new Event('change'));
+ action('録音開始');await settle();action('停止して保存');await settle();
+ const stop=()=>document.querySelector<HTMLButtonElement>('.record-controls [data-action=stop]')!;
+ expect(stop().disabled).toBe(true);
+ if(delay){
+  expect(stop().textContent).toBe('あと '+delay+'.0 秒');
+  clock.mockReturnValue(1600);await vi.advanceTimersByTimeAsync(100);
+  expect(stop().textContent).toBe('あと '+(delay-.6).toFixed(1)+' 秒');
+  stop().click();
+  clock.mockReturnValue(1000+delay*1000);await vi.advanceTimersByTimeAsync(100);
+  expect(stop().textContent).toBe('停止処理中…');
+  snapshot.job='saving';await vi.advanceTimersByTimeAsync(700);
+ }
+ expect(stop().textContent).toBe('保存中…');
+ expect(api.invoke.mock.calls.filter(x=>x[1]?.action==='stop')).toHaveLength(1);
+ snapshot.busy=false;snapshot.job='';snapshot.stop_scheduled=false;
+ await vi.advanceTimersByTimeAsync(700);
+ expect(stop().textContent).toContain('停止して保存');
+ expect(document.querySelector<HTMLButtonElement>('[data-action=record]')!.disabled).toBe(false);
+ clock.mockRestore();
+});
