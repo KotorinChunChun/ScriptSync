@@ -306,3 +306,42 @@ it('確認待ちに閉じたプロジェクトの変更を新しいプロジェ�
  expect(document.querySelector('[data-unit=all]')?.getAttribute('aria-pressed')).toBe('true');
  expect(document.querySelector('.export-draft-status')?.textContent).toBe('');
 });
+
+it("通し試聴中に名前を編集中なら選択とカーソルを維持し、追従を再開できる",async()=>{
+ await mount(project("pin",{unit:"section"}));
+ await settle();
+ document.querySelector<HTMLButtonElement>("#export-first")!.click();await settle();
+ const tick=(seconds:number)=>{player.currentTime=seconds;player.dispatchEvent(new Event("timeupdate"));};
+ tick(.3);
+ const field=document.querySelector<HTMLInputElement>("#export-name")!;
+ field.focus();field.value="途中の入力";field.setSelectionRange(1,3);
+ tick(1.2);
+ expect(document.activeElement).toBe(field);
+ expect([field.value,field.selectionStart,field.selectionEnd]).toEqual(["途中の入力",1,3]);
+ expect(document.querySelector<HTMLElement>(".export-row.selected")?.dataset.block).toBe("0");
+ expect(document.querySelector<HTMLElement>(".export-row.playing")?.dataset.block).toBe("1");
+ field.dispatchEvent(new Event("change",{bubbles:true}));await settle();
+ const jump=document.querySelector<HTMLButtonElement>("#export-follow")!;
+ expect(jump.hidden).toBe(false);jump.click();
+ expect(document.querySelector<HTMLElement>(".export-row.selected")?.dataset.block).toBe("1");
+ tick(.2);
+ expect(document.querySelector<HTMLInputElement>("#export-name")!.value).toBe("途中の入力");
+ expect(document.querySelector<HTMLButtonElement>("#export-follow")!.hidden).toBe(true);
+ expect(play).toHaveBeenCalledTimes(1);
+});
+
+it("手動で選んだブロックは境界を越えても維持し、停止後の再試聴では追従する",async()=>{
+ await mount(project("pin-row",{unit:"section"}));await settle();
+ const click=(id:string)=>document.querySelector<HTMLElement>(id)!.click();
+ const tick=(seconds:number)=>{player.currentTime=seconds;player.dispatchEvent(new Event("timeupdate"));};
+ const selected=()=>document.querySelector<HTMLElement>(".export-row.selected")?.dataset.block;
+ click("#export-first");await settle();tick(.2);
+ click('.export-row[data-block="2"]');tick(1.3);
+ expect(selected()).toBe("2");
+ click("#export-stop");tick(0);
+ expect(selected()).toBe("2");
+ expect(document.querySelector<HTMLButtonElement>("#export-follow")!.hidden).toBe(true);
+ click("#export-first");await settle();tick(.4);expect(selected()).toBe("0");
+ player.dispatchEvent(new Event("ended"));
+ expect(document.querySelector(".export-row.playing")).toBeNull();
+});

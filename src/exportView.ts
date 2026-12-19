@@ -11,6 +11,8 @@ export type ExportDurationSummary={audio_seconds:number;wait_seconds:Record<GapK
 type PreviewFile={mode:string;file:string;hash:string;frames:number};
 type Preview={cached?:boolean;files:PreviewFile[];timeline?:{block:number;offset?:number;offset_seconds?:number;duration?:number;duration_seconds?:number}[]};
 const gaps:[GapKey,string][]=[["part","部の区切り"],["chapter","章の区切り"],["section","節の区切り"],["normal","通常の発話間"],["head","ファイル先頭"],["tail","ファイル末尾"]];
+const windowsPreview=import.meta.env.MODE!=="web";
+let holdSelection=false;
 let preparation="";
 let settings=defaults(), selectedBlock=0, preview:Preview|undefined, projectKey="", lastOutputId="", playbackBlock=-1;
 let boundPlayer:HTMLAudioElement|null=null, previewMode="combined", previewStart=0,previewPlaying=false;
@@ -20,15 +22,15 @@ export function hasUnsavedExportDraft(){return !!projectKey&&JSON.stringify(sett
 export async function saveExportDraft(context:ExportContext){if(!hasUnsavedExportDraft())return;const snapshot=structuredClone(settings);await context.rpc('export_settings',{settings:snapshot});savedSettings=JSON.stringify(snapshot);context.project.export_settings=snapshot;}
 let undoKeyHandler:((event:KeyboardEvent)=>void)|undefined;
 /** プロジェクトを閉じると未出力の編集と履歴を破棄する。同じIDを開き直す場合も必ず呼ぶ。 */
-export function resetExportDraft(){session++;projectKey="";settings=defaults();history=[];savedSettings=JSON.stringify(settings);preparation="";confirming=false;selectedBlock=0;preview=undefined;lastOutputId="";previewPlaying=false;playbackBlock=-1;durationSummary=undefined;durationSummaryKey="";durationSummaryPending="";durationSummaryError="";if(undoKeyHandler)document.removeEventListener("keydown",undoKeyHandler);undoKeyHandler=undefined;}
+export function resetExportDraft(){session++;projectKey="";settings=defaults();history=[];savedSettings=JSON.stringify(settings);preparation="";confirming=false;selectedBlock=0;preview=undefined;lastOutputId="";previewPlaying=false;holdSelection=false;playbackBlock=-1;durationSummary=undefined;durationSummaryKey="";durationSummaryPending="";durationSummaryError="";if(undoKeyHandler)document.removeEventListener("keydown",undoKeyHandler);undoKeyHandler=undefined;}
 document.addEventListener("play",event=>{if((event.target as HTMLAudioElement).id==="player"){const stop=document.querySelector<HTMLButtonElement>("#export-stop");if(stop)stop.disabled=false;}},true);
 function settingsPayload(){return structuredClone(settings);}
 function seconds(value:number){return `${value.toFixed(2)} 秒`;}
 function summaryHtml(summary:ExportDurationSummary|undefined,error:string){if(error)return `<section class="export-duration warning" role="status">時間を計算できません：${esc(error)}</section>`;if(!summary)return `<section class="export-duration muted" role="status">出力時間を計算中です…</section>`;const waits=(["head","normal","part","chapter","section","tail"] as GapKey[]).map(key=>`<span>${({head:"先頭",normal:"通常",part:"部",chapter:"章",section:"節",tail:"末尾"} as Record<GapKey,string>)[key]} ${seconds(summary.wait_seconds[key])}</span>`).join(" ／ ");return `<section class="export-duration" aria-label="出力時間の見込み"><strong>出力時間の見込み ${seconds(summary.total_seconds)}</strong><span>採用音声 ${seconds(summary.audio_seconds)}</span><span>待ち時間合計 ${seconds(summary.wait_total_seconds)}</span><span class="export-waits">${waits}</span>${summary.unselected_count?`<span class="warning">未採用発話 ${summary.unselected_count} 件（見込みには含めません）</span>`:"<span>未採用発話 0 件</span>"}</section>`;}
-export function exportView(context:ExportContext):string{const key=context.project.id??context.project.segments.map(s=>s.id).join(",");if(key!==projectKey){session++;projectKey=key;settings=loaded(context.project.export_settings);history=[];savedSettings=JSON.stringify(settings);confirming=false;selectedBlock=0;preview=undefined;lastOutputId="";previewPlaying=false;durationSummary=undefined;durationSummaryKey="";durationSummaryPending="";durationSummaryError="";}const points=starts(settings,context.project);selectedBlock=Math.min(selectedBlock,Math.max(0,points.length-1));const block=blockAt(settings,context.project,selectedBlock), first=context.project.segments[block.start];const extension=settings.format==="wav"?".wav":".flac", keyForSummary=summaryKey(settings,context.project);const currentSummary=durationSummaryKey===keyForSummary?durationSummary:undefined,currentError=durationSummaryKey===keyForSummary?durationSummaryError:"";return `<section class="export-view" aria-label="結合・出力" aria-busy="${!!preparation}"><div class="export-preparation" role="status" ${preparation?"":"hidden"}>${esc(preparation)}</div>
+export function exportView(context:ExportContext):string{const key=context.project.id??context.project.segments.map(s=>s.id).join(",");if(key!==projectKey){session++;projectKey=key;settings=loaded(context.project.export_settings);history=[];savedSettings=JSON.stringify(settings);confirming=false;selectedBlock=0;preview=undefined;lastOutputId="";previewPlaying=false;holdSelection=false;if(windowsPreview)playbackBlock=-1;durationSummary=undefined;durationSummaryKey="";durationSummaryPending="";durationSummaryError="";}const points=starts(settings,context.project);selectedBlock=Math.min(selectedBlock,Math.max(0,points.length-1));const block=blockAt(settings,context.project,selectedBlock), first=context.project.segments[block.start];const extension=settings.format==="wav"?".wav":".flac", keyForSummary=summaryKey(settings,context.project);const currentSummary=durationSummaryKey===keyForSummary?durationSummary:undefined,currentError=durationSummaryKey===keyForSummary?durationSummaryError:"";return `<section class="export-view" aria-label="結合・出力" aria-busy="${!!preparation}"><div class="export-preparation" role="status" ${preparation?"":"hidden"}>${esc(preparation)}</div>
 <div class="export-heading"><div><h2>音声ファイルの区切りを整える</h2><p class="muted">境界、ファイル名、間隔を確認してから非破壊で出力します。</p><p class="muted">未採用の発話は警告を表示し、出力からスキップします。</p></div><div><span class="export-count">${points.length} ファイル</span><button id="export-undo" title="元に戻す (Ctrl+Z)" ${history.length?"":"disabled"}>元に戻す</button><span role="status" class="muted export-draft-status">${JSON.stringify(settings)===savedSettings?"":"未出力の変更があります。出力成功時に保存します。"}</span></div></div>
 <div class="export-options"><strong>分割単位</strong>${[["all","全体で1ファイル"],["part","部ごと（H1）"],["chapter","章ごと（H2）"],["section","節ごと（H3）"],["utterance","発話ごと"]].map(([key,label])=>`<button data-unit="${key}" aria-pressed="${settings.unit===key}">${label}</button>`).join("")}<button data-unit="custom" aria-pressed="${settings.unit==="custom"}">手動</button><span class="export-naming"><strong>命名規則</strong>${[["none","なし"],["jp","日本語"],["number","2桁数字"]].map(([key,label])=>`<button data-naming="${key}" aria-pressed="${settings.naming===key}">${label}</button>`).join("")}</span></div>
-<div class="export-workspace"><section class="export-list"><div class="export-list-head"><span>境界　読み上げ原稿</span><span>クリックでファイルを選択</span></div><div class="export-rows">${context.project.segments.map((s,index)=>{const blockIndex=points.indexOf(index),active=blockIndex>=0?blockIndex:points.findIndex((start,i)=>start<=index&&(points[i+1]??context.project.segments.length)>index);const isStart=blockIndex>=0;return `<div class="export-row ${active%2?"blue":"green"} ${active===selectedBlock?"selected":""} ${active===playbackBlock?"playing":""}" data-block="${active}" data-segment="${esc(s.id)}" tabindex="0" role="button"><button class="export-boundary ${isStart&&index?"existing":""}" data-boundary="${esc(s.id)}" title="${isStart&&index?"境界を解除":"ここで分割"}" ${index?"":"disabled"}>${isStart&&index?"🔗":"✂"}</button><span class="export-number">${String(index+1).padStart(4,"0")}</span><span class="export-text" style="padding-inline-start:${Math.max(0,(s.hierarchy?.filter(Boolean).length??1)-1)}em">${esc(s.text)}</span>${s.kind?`<span class="export-kind">${["","部","章","節","項"][s.kind]}</span>`:""}${isStart?`<span class="export-file">${String(active+1).padStart(4,"0")}</span>`:""}</div>`;}).join("")}</div></section>
+<div class="export-workspace"><section class="export-list"><div class="export-list-head"><span>境界　読み上げ原稿</span><span>クリックでファイルを選択</span>${windowsPreview?'<button type="button" id="export-follow" title="再生位置に戻って追従" aria-label="再生位置に戻って追従" hidden>◎</button>':""}</div><div class="export-rows">${context.project.segments.map((s,index)=>{const blockIndex=points.indexOf(index),active=blockIndex>=0?blockIndex:points.findIndex((start,i)=>start<=index&&(points[i+1]??context.project.segments.length)>index);const isStart=blockIndex>=0;return `<div class="export-row ${active%2?"blue":"green"} ${active===selectedBlock?"selected":""} ${active===playbackBlock?"playing":""}" data-block="${active}" data-segment="${esc(s.id)}" tabindex="0" role="button"><button class="export-boundary ${isStart&&index?"existing":""}" data-boundary="${esc(s.id)}" title="${isStart&&index?"境界を解除":"ここで分割"}" ${index?"":"disabled"}>${isStart&&index?"🔗":"✂"}</button><span class="export-number">${String(index+1).padStart(4,"0")}</span><span class="export-text" style="padding-inline-start:${Math.max(0,(s.hierarchy?.filter(Boolean).length??1)-1)}em">${esc(s.text)}</span>${s.kind?`<span class="export-kind">${["","部","章","節","項"][s.kind]}</span>`:""}${isStart?`<span class="export-file">${String(active+1).padStart(4,"0")}</span>`:""}</div>`;}).join("")}</div></section>
 <aside class="export-detail"><h3>ファイル ${String(selectedBlock+1).padStart(4,"0")}</h3><p class="export-range">原稿 ${block.start+1} — ${block.end}</p><label>固定の連番・階層表記<output id="export-prefix">${esc(prefix(settings,context.project,selectedBlock))}</output></label><label>原稿から作るファイル名<div class="export-filename"><input id="export-name" value="${esc(name(settings,context.project,selectedBlock))}"><span>${extension}</span></div></label><p class="export-preview">${esc(prefix(settings,context.project,selectedBlock)+name(settings,context.project,selectedBlock)+extension)}</p><h4>このブロックに挿入する無音時間（秒）</h4>${gaps.map(([key,label])=>{const state=settings.blocks[first?.id]?.gaps?.[key]??{mode:"default"};return `<div class="export-gap"><span>${label}</span><select data-gap-mode="${key}"><option value="default" ${state.mode!=="manual"?"selected":""}>既定</option><option value="manual" ${state.mode==="manual"?"selected":""}>手入力</option></select><input data-gap-value="${key}" type="number" min="0" max="60" step="0.1" value="${state.mode==="manual"?(state.value??settings.global_gaps[key]):settings.global_gaps[key]}" ${state.mode==="manual"?"":"disabled"}></div>`;}).join("")}<p class="muted">境界を変えても原稿の順番と録音は変更しません。</p></aside></div>
 <section class="export-defaults"><h3>全体の既定値：挿入する無音時間（秒）</h3><div>${gaps.map(([key,label])=>`<label>${label}<input data-global-gap="${key}" type="number" min="0" max="60" step="0.1" value="${settings.global_gaps[key]}"></label>`).join("")}</div></section>
 ${summaryHtml(currentSummary,currentError)}
@@ -39,23 +41,35 @@ export function bindExportView(context:ExportContext){
  const viewSession=session;
  if(preparation||confirming)root.querySelectorAll<HTMLButtonElement|HTMLInputElement|HTMLSelectElement>("button:not(#export-folder),input,select").forEach(el=>el.disabled=true);
  const rerender=()=>{if(viewSession!==session)return;const view=document.querySelector(".export-view");if(view)view.outerHTML=exportView(context);bindExportView(context);};
+ const updateDuration=()=>{
+  if(!windowsPreview){rerender();return;}
+  const summary=document.querySelector(".export-view .export-duration");
+  if(summary)summary.outerHTML=summaryHtml(durationSummary,durationSummaryError);
+ };
  const refreshDuration=()=>{
   const key=summaryKey(settings,context.project);if(key===durationSummaryKey||key===durationSummaryPending)return;
   durationSummaryPending=key;durationSummaryError="";
   void context.rpc<ExportDurationSummary>("duration_summary",settingsPayload()).then(result=>{
    if(viewSession!==session||durationSummaryPending!==key)return;
    if(!result||!Number.isFinite(result.audio_seconds)||!Number.isFinite(result.wait_total_seconds)||!Number.isFinite(result.total_seconds)||!Number.isInteger(result.unselected_count)||!gaps.every(([gap])=>Number.isFinite(result.wait_seconds?.[gap]))){throw new Error("時間集計の応答が不正です");}
-   durationSummary=result;durationSummaryKey=key;durationSummaryPending="";rerender();
-  }).catch(error=>{if(viewSession!==session||durationSummaryPending!==key)return;durationSummary=undefined;durationSummaryKey=key;durationSummaryPending="";durationSummaryError=String(error);rerender();});
+   durationSummary=result;durationSummaryKey=key;durationSummaryPending="";updateDuration();
+  }).catch(error=>{if(viewSession!==session||durationSummaryPending!==key)return;durationSummary=undefined;durationSummaryKey=key;durationSummaryPending="";durationSummaryError=String(error);updateDuration();});
  };
  refreshDuration();
+ // 名前や間の変更後も再生中の音声で位置を追える。境界変更後に古い番号を使わない。
+ const invalidatePreview=(before:Settings)=>{
+  if(windowsPreview&&previewPlaying&&before.unit===settings.unit&&
+    JSON.stringify(before.boundaries)===JSON.stringify(settings.boundaries))return;
+  preview=undefined;
+  if(windowsPreview){holdSelection=false;playbackBlock=-1;}
+ };
  const changed=(change:()=>void)=>{
   if(preparation||confirming)return;
   const previous=settingsPayload();change();
-  if(JSON.stringify(previous)!==JSON.stringify(settings)){history.push(previous);if(history.length>100)history.shift();preview=undefined;}
+  if(JSON.stringify(previous)!==JSON.stringify(settings)){history.push(previous);if(history.length>100)history.shift();invalidatePreview(previous);}
   rerender();
  };
- const undo=()=>{if(preparation||confirming||!history.length)return;settings=history.pop()!;preview=undefined;rerender();};
+ const undo=()=>{if(preparation||confirming||!history.length)return;const previous=settings;settings=history.pop()!;invalidatePreview(previous);rerender();};
  root.querySelector<HTMLButtonElement>("#export-undo")!.onclick=undo;
  if(undoKeyHandler)document.removeEventListener("keydown",undoKeyHandler);
  undoKeyHandler=event=>{
@@ -67,21 +81,58 @@ export function bindExportView(context:ExportContext){
  document.addEventListener("keydown",undoKeyHandler);
  const effectiveIds=()=>starts(settings,context.project).slice(1).map(index=>context.project.segments[index].id);
  const play=async(file:PreviewFile)=>{previewMode=file.mode;await context.play(file.file,file.hash);if(viewSession!==session)return;previewPlaying=true;const stop=document.querySelector<HTMLButtonElement>("#export-stop");if(stop)stop.disabled=false;};
+ const jump=root.querySelector<HTMLButtonElement>('#export-follow');
+ const updateJump=()=>{
+  if(jump)jump.hidden=!holdSelection||!previewPlaying||playbackBlock<0;
+ };
+ const hold=()=>{
+  if(windowsPreview&&previewPlaying&&preview?.timeline){
+   holdSelection=true;
+   updateJump();
+  }
+ };
+ if(windowsPreview) {
+  root.addEventListener("focusin",event=>{
+   if(event.target instanceof HTMLElement && event.target.matches('input,select'))hold();
+  });
+ }
+ const follow=()=>{
+  if(playbackBlock<0)return;
+  selectedBlock=playbackBlock;
+  rerender();
+  document.querySelector<HTMLElement>(`.export-row[data-block="${playbackBlock}"]`)?.scrollIntoView?.({block:"nearest"});
+ };
+ if(jump){
+  jump.onmousedown=e=>e.preventDefault();
+  jump.onclick=()=>{
+   if(viewSession!==session)return;
+   // 確定していない入力を先に反映する。changeで詳細欄が再描画されることがある。
+   if(document.activeElement instanceof HTMLElement&&root.contains(document.activeElement))document.activeElement.blur();
+   holdSelection=false;
+   follow();
+  };
+  updateJump();
+ }
  const updateTimeline=()=>{
-  if(viewSession!==session||!player||!preview?.timeline)return;
+  if(viewSession!==session||!player||!preview?.timeline||windowsPreview&&!previewPlaying)return;
   const time=player.currentTime;
   const item=preview.timeline.find(entry=>{const offset=entry.offset_seconds??entry.offset??0,duration=entry.duration_seconds??entry.duration??0;return time>=offset&&time<offset+duration;});
   const next=previewMode==="combined"?(item?.block??-1):previewStart;
-  if(next!==playbackBlock){playbackBlock=next;if(next>=0){selectedBlock=next;rerender();document.querySelector<HTMLElement>(`.export-row[data-block="${next}"]`)?.scrollIntoView?.({block:"nearest"});}document.querySelectorAll(".export-row").forEach(row=>row.classList.toggle("playing",Number((row as HTMLElement).dataset.block)===next));}
+  if(next===playbackBlock)return;
+  playbackBlock=next;
+  if(!holdSelection&&next>=0){follow();return;}
+  // 入力中は欄を作り直さず、再生位置の枠だけ移動する。
+  root.querySelectorAll<HTMLElement>(".export-row").forEach(row=>row.classList.toggle("playing",Number(row.dataset.block)===next));
+  updateJump();
  };
  // 最新のプロジェクト・設定を参照する。再描画のたびにリスナーを増やさない。
  if(player){
   if(boundPlayer&&boundPlayer!==player){boundPlayer.ontimeupdate=null;boundPlayer.onended=null;}
   boundPlayer=player;player.ontimeupdate=updateTimeline;
-  player.onended=()=>{if(viewSession!==session)return;previewPlaying=false;const stop=document.querySelector<HTMLButtonElement>("#export-stop");if(stop)stop.disabled=true;playbackBlock=-1;document.querySelectorAll(".export-row").forEach(row=>row.classList.remove("playing"));};
+  player.onended=()=>{if(viewSession!==session)return;previewPlaying=false;holdSelection=false;updateJump();const stop=document.querySelector<HTMLButtonElement>("#export-stop");if(stop)stop.disabled=true;playbackBlock=-1;document.querySelectorAll(".export-row").forEach(row=>row.classList.remove("playing"));};
  }
  root.querySelectorAll<HTMLElement>("[data-block]").forEach(row=>{
-  const activate=()=>{selectedBlock=Number(row.dataset.block);context.select(row.dataset.segment??"");rerender();};
+  const activate=()=>{hold();selectedBlock=Number(row.dataset.block);context.select(row.dataset.segment??"");rerender();};
   row.onclick=event=>{if((event.target as HTMLElement).closest("[data-boundary]"))return;activate();};
   row.onkeydown=event=>{if(event.target!==row)return;if(event.key==="Enter"||event.key===" "){event.preventDefault();activate();}};
  });
@@ -119,7 +170,7 @@ export function bindExportView(context:ExportContext){
  root.querySelector<HTMLSelectElement>("#export-format")!.onchange=event=>changed(()=>{settings.format=(event.target as HTMLSelectElement).value;});
  root.querySelector<HTMLSelectElement>("#export-subtitle-format")!.onchange=event=>changed(()=>{settings.subtitle_format=(event.target as HTMLSelectElement).value==="none"?"none":"vtt";});
  const startPreview=async(start:number,last=false,scope="block")=>{
-  if(preparation||confirming)return;preparation="試聴用の音声データを生成中です…";previewPlaying=false;player?.pause();rerender();context.notice(preparation);
+  if(preparation||confirming)return;preparation="試聴用の音声データを生成中です…";previewPlaying=false;holdSelection=false;if(windowsPreview)playbackBlock=-1;player?.pause();rerender();context.notice(preparation);
   try{
    previewStart=start;const result=await context.rpc<Preview>("preview_blocks",{...settingsPayload(),selected_block:start,from_last_item:last,preview_scope:scope});
    if(viewSession!==session)return;preview=result;const combined=preview.files.find(file=>file.mode==="combined");rerender();
@@ -129,7 +180,7 @@ export function bindExportView(context:ExportContext){
  root.querySelector<HTMLButtonElement>("#export-first")!.onclick=()=>void startPreview(0,false,"all");
  root.querySelector<HTMLButtonElement>("#export-preview")!.onclick=()=>void startPreview(selectedBlock);
  root.querySelector<HTMLButtonElement>("#export-last")!.onclick=()=>void startPreview(selectedBlock,true,"following");
- root.querySelector<HTMLButtonElement>("#export-stop")!.onclick=()=>{previewPlaying=false;if(player){player.pause();player.currentTime=0;}playbackBlock=-1;rerender();};
+ root.querySelector<HTMLButtonElement>("#export-stop")!.onclick=()=>{previewPlaying=false;holdSelection=false;if(player){player.pause();player.currentTime=0;}playbackBlock=-1;rerender();};
  root.querySelector<HTMLButtonElement>("#export-output")!.onclick=async()=>{
   if(preparation||confirming)return;const snapshot=settingsPayload();const withSubtitles=snapshot.subtitle_format!=="none";
   preparation=withSubtitles?"音声とVTT字幕を生成中です…":"音声を生成中です…";rerender();context.notice(preparation);
