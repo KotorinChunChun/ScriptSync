@@ -267,8 +267,8 @@
       ]
     }
   },
-  "cargoLockSha256": "391035ce83acd66705e165c3dd9c8ffc7b7bd99434491c8ae471a971a054767b",
-  "npmLockSha256": "4c63cefe84f05b0506b111fb02d87a2454df96844138e74d2765b6255ee4ca10",
+  "cargoLockSha256": "7f8e3bf7788befa41055555c38de5fa53979e1ade4b753d2b773cb78df225e1d",
+  "npmLockSha256": "8cac42df4d2b7092e808fd6244ea77cafc6fdae5e304b98da29d2b897186136e",
   "rust": [
     {
       "name": "adler2",
@@ -3293,15 +3293,15 @@
     },
     {
       "name": "serde_json",
-      "version": "1.0.151",
+      "version": "1.0.157",
       "license": "MIT OR Apache-2.0",
       "selectedLicense": "MIT",
       "repository": "https://github.com/serde-rs/json",
-      "source": "https://static.crates.io/crates/serde_json/serde_json-1.0.151.crate",
-      "checksum": "c841b55ecdae098c80dcae9cf767f6f8a0c2cdb3416bbef72181df4d0fe73f14",
+      "source": "https://static.crates.io/crates/serde_json/serde_json-1.0.157.crate",
+      "checksum": "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc",
       "texts": [
-        "texts/rust-serde_json-1.0.151/LICENSE-APACHE",
-        "texts/rust-serde_json-1.0.151/LICENSE-MIT"
+        "texts/rust-serde_json-1.0.157/LICENSE-APACHE",
+        "texts/rust-serde_json-1.0.157/LICENSE-MIT"
       ]
     },
     {
@@ -5491,13 +5491,13 @@
     },
     {
       "name": "ws",
-      "version": "8.22.0",
+      "version": "8.23.0",
       "license": "MIT",
       "selectedLicense": "MIT",
-      "source": "https://registry.npmjs.org/ws/-/ws-8.22.0.tgz",
-      "integrity": "sha512-Ydggc987+RO0AnWtZ/7Wq9FtNvcrL1b/RO0ud9mWjUPgDrsAAwQSF51sm2hm1XofbU/4jkpGEsLFsZZxU+1DOg==",
+      "source": "https://registry.npmjs.org/ws/-/ws-8.23.0.tgz",
+      "integrity": "sha512-wCkmX8QMOrKjgO8HW2WyDbTSGeqkocxgDzS9iR79rEAexty6/2qzilx3Ag8Tqf9ykop3irLKle0MtVn5qjVnoQ==",
       "texts": [
-        "texts/npm-ws-8.22.0/LICENSE"
+        "texts/npm-ws-8.23.0/LICENSE"
       ]
     }
   ],
@@ -5757,7 +5757,7 @@
       "sha256": "a6db8096b2707bc0102d256917d4d33f298ba36d8c3f25de067a2b5bb379db27"
     },
     {
-      "path": "texts/npm-ws-8.22.0/LICENSE",
+      "path": "texts/npm-ws-8.23.0/LICENSE",
       "bytes": 1183,
       "sha256": "2b29dcfe0d6471f7e8c92c5fb38c9f93edee10330937055440192f1832b1ecef"
     },
@@ -7902,12 +7902,12 @@
       "sha256": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3"
     },
     {
-      "path": "texts/rust-serde_json-1.0.151/LICENSE-APACHE",
+      "path": "texts/rust-serde_json-1.0.157/LICENSE-APACHE",
       "bytes": 9723,
       "sha256": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a"
     },
     {
-      "path": "texts/rust-serde_json-1.0.151/LICENSE-MIT",
+      "path": "texts/rust-serde_json-1.0.157/LICENSE-MIT",
       "bytes": 1023,
       "sha256": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3"
     },

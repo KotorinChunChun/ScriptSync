@@ -8,11 +8,17 @@ Markdownやテキストの原稿を発話ごとに録音するWindows向けア�
 
 開発ソースの場所とKotorinToysからの利用方法は、[収録と対応範囲](docs/kotorintoys-integration.md)を参照してください。
 
+## Windows版の操作
+
+録音画面で、Ctrl＋Enterの採用先を枠とテイク番号で確認できます。F4は最新テイクを採用します。延長収録を設定すると停止ボタンに残り時間の目安が出ます。結合・出力では通し試聴中に行を選ぶとその行を編集し続けられます。「再生位置に戻って追従」で再生中の行に戻れます。
+
 ## ダウンロードと対応環境
 
-現在の配布版は0.0.6.8（内部アプリ版0.0.6）です。
+現在の配布版は0.0.6.9（内部アプリ版0.0.6）です。
 
-- [ScriptSync配布ページ](https://excel-chunchun.sakura.ne.jp/download/ScriptSync/)
+- [Windows版のダウンロードと更新手順](https://github.com/KotorinChunChun/ScriptSync/releases/tag/v0.0.6.9)
+
+- [従来版の配布ページ](https://excel-chunchun.sakura.ne.jp/download/ScriptSync/)
 - 対応OS：Windows x64
 - 標準配布形式：共通証明書で署名したMSIX
 
